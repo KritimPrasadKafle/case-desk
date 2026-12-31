@@ -375,34 +375,46 @@ not `production`.
 Errors come back as `{"detail": "..."}`. Every response carries an
 `X-Request-ID` header, and the same ID appears on that request's log line.
 
+
 ## Status
 
-Checked on the development machine:
+Confirmed on a local Kubernetes cluster:
 
-- 85 tests pass: 41 unit, and 44 integration against PostgreSQL 16 with a non-superuser role.
-- Migrations apply, reverse, and match the models (`alembic check`).
-- Ruff lint and format are clean.
-- The API starts in development and production modes; docs are hidden in production.
+- 87 tests pass: unit, and integration against PostgreSQL 16 with a non-superuser role.
+- The end-to-end tests pass: upload, outbox, relay, RabbitMQ, worker.
+- Retry and dead-lettering work: a failing job is parked after three attempts.
+- Deploys go through Git and Argo CD, with migrations running before new code starts.
+- Request metrics and all pod logs are collected (Prometheus, Loki) and shown in Grafana.
 
 **Not run yet:**
 
-- The Docker Compose stack as a whole.
-- The RabbitMQ publisher, the worker's consume and retry loop, and the relay's
-  polling loop. The logic they call (relay pass, idempotent handler, retry
-  decision) is tested against PostgreSQL; the broker wiring is not.
+- The Docker Compose stack as a whole (the same image runs on Kubernetes).
 - The S3 storage backend.
 - The GitHub Actions workflow.
-- The end-to-end tests in `tests/e2e/`. They need the stack, so they are the
-  first thing to run after `make up`.
-
-Run the stack once and fix what it shows before relying on those paths.
 
 **Known gaps:**
 
 - No rate limiting on sign-in, and registration is open by default.
 - No password reset or email verification.
-- Nothing sweeps documents stuck in `processing` or alerts on the dead-letter queue.
+- Nothing sweeps documents stuck in `processing`, and there is no tool to re-send dead-lettered jobs.
+- No alerts yet, and images are built on a laptop instead of by CI.
 - No front end.
+
+## Running on Kubernetes
+
+The manifests are in `k8s/` and are applied by Argo CD. Monitoring is installed
+with Helm from the values files in `deploy/monitoring/`.
+
+| Folder | Holds |
+| --- | --- |
+| `k8s/` | The application: API, relay, worker, PostgreSQL, RabbitMQ, migrations |
+| `deploy/argocd/` | The Argo CD Application that keeps the cluster matching `k8s/` |
+| `deploy/monitoring/` | Helm values for Prometheus, Grafana, Loki and Alloy, plus the ServiceMonitors |
+
+To deploy a change: build the image under a new tag, write the tag to `newTag`
+in `k8s/kustomization.yaml`, commit, push, and sync in Argo CD.
+
+
 
 ## Roadmap
 
