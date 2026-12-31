@@ -4,7 +4,7 @@ kind: Kustomization
 namespace: case-desk
 images:
   - name: case-desk-backend
-    newTag: "20261231-153214"
+    newTag: "20261231-175055"
 resources:
   - configmap.yaml
   - postgres.yaml
