@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy import text
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.errors import add_exception_handlers
 from app.api.middleware import add_middleware
@@ -43,6 +44,10 @@ app = FastAPI(
 add_middleware(app)
 add_exception_handlers(app)
 app.include_router(api_router)
+# Request counts and latencies for Prometheus, served at /metrics.
+Instrumentator(excluded_handlers=["/health", "/metrics"]).instrument(app).expose(
+    app, include_in_schema=False
+)
 
 
 @app.get("/health", tags=["health"])

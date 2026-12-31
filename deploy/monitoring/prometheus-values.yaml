@@ -1,0 +1,27 @@
+# Values for the kube-prometheus-stack chart: Prometheus, Alertmanager and Grafana.
+
+# On a one-machine cluster these control-plane parts cannot be scraped; switch
+# them off so they do not show as failing targets.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    # Pick up ServiceMonitors from every namespace, not only this chart's own.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    retention: 2d
+
+grafana:
+  # Adds Loki beside Prometheus, so logs and metrics sit in one Grafana.
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100

@@ -1,6 +1,10 @@
 """The path from an upload to the background worker: outbox row, relay,
 and an idempotent handler."""
 
+
+import os
+import subprocess
+import sys
 import uuid
 
 from sqlalchemy import func, select, text
@@ -156,3 +160,34 @@ async def test_worker_cannot_touch_a_document_under_the_wrong_tenant(org_a, org_
 
     listed = await org_a.client.get(f"/cases/{doc['case_id']}/documents", headers=org_a.headers)
     assert listed.json()[0]["status"] == "uploaded"
+
+
+# --- the worker as its own process ---------------------------------------------
+
+_RUN_HANDLER = """
+import asyncio, sys, uuid
+import app.workers.document_worker as worker
+
+done = asyncio.run(
+    worker.handle_document_uploaded(uuid.UUID(sys.argv[1]), uuid.UUID(sys.argv[2]))
+)
+sys.exit(0 if done else 1)
+"""
+
+
+async def test_worker_handles_a_document_when_started_as_its_own_process(org_a):
+    """In production the worker starts without the API, so nothing has imported
+    the other modules' tables. The in-process tests above cannot see that: the
+    test client has already loaded every model."""
+    doc = await _upload(org_a)
+
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", _RUN_HANDLER, doc["id"], org_a.id],
+        capture_output=True,
+        text=True,
+        env=os.environ.copy(),
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+
+    listed = await org_a.client.get(f"/cases/{doc['case_id']}/documents", headers=org_a.headers)
+    assert listed.json()[0]["status"] == "processing"

@@ -1,0 +1,23 @@
+# Tells Argo CD: keep the case-desk namespace matching the k8s/ folder on main.
+# Apply once by hand:  kubectl apply -f deploy/argocd/case-desk.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: case-desk
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:KritimPrasadKafle/case-desk.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: case-desk
+  # Manual sync to begin with: you press Sync and see the diff first.
+  # Uncomment once you trust it; Argo CD then applies every change to main
+  # and reverts anything changed in the cluster by hand.
+  # syncPolicy:
+  #   automated:
+  #     prune: true
+  #     selfHeal: true

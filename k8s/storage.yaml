@@ -1,0 +1,14 @@
+# The disk that holds uploaded files, shared by the API and the worker.
+# ReadWriteOnce means "one node"; fine on a single-node local cluster.
+# On a real multi-node cluster, switch STORAGE_BACKEND to s3 and delete this.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uploads
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"   
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi

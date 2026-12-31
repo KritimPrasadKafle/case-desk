@@ -1,0 +1,68 @@
+# The FastAPI app. Two copies; the Service spreads requests across them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels:
+    app: api
+spec:
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      securityContext:
+        fsGroup: 10001          # lets the app's user (uid 10001) write to the uploads disk
+      containers:
+        - name: api
+          image: case-desk-backend:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: case-desk-config
+            - secretRef:
+                name: case-desk-app
+          # Ready = may receive traffic. Live = restart me if this stops answering.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: uploads
+              mountPath: /srv/var/storage
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: uploads

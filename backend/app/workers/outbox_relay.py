@@ -10,6 +10,10 @@ from app.core.logging import configure_logging
 from app.core.queue import get_publisher
 from app.modules.outbox.service import relay_once
 
+
+
+import app.models  # noqa: F401  (registers every table; a worker starts without the API)
+
 logger = logging.getLogger("casedesk.outbox")
 
 POLL_SECONDS = 1.0

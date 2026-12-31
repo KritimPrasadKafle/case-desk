@@ -14,6 +14,7 @@ import uuid
 
 from sqlalchemy import select
 
+import app.models  # noqa: F401  (registers every table; a worker starts without the API)
 from app.core.config import get_settings
 from app.core.db import SessionLocal, set_tenant
 from app.core.logging import configure_logging, request_id_var

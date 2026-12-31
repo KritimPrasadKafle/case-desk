@@ -1,0 +1,11 @@
+# Settings that are not secret. Every app container loads these as environment variables.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: case-desk-config
+data:
+  ENV: development            # "production" hides /docs and enforces the startup checks
+  STORAGE_BACKEND: local
+  STORAGE_DIR: /srv/var/storage
+  QUEUE_BACKEND: rabbitmq
+  ALLOW_REGISTRATION: "true"

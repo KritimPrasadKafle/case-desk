@@ -1,0 +1,16 @@
+# Applies everything in this folder:  kubectl apply -k k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: case-desk
+images:
+  - name: case-desk-backend
+    newTag: "20261231-151120"
+resources:
+  - configmap.yaml
+  - postgres.yaml
+  - rabbitmq.yaml
+  - storage.yaml
+  - migrate-job.yaml
+  - api.yaml
+  - relay.yaml
+  - worker.yaml

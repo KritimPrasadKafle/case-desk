@@ -1,0 +1,82 @@
+# PostgreSQL inside the cluster. Good for learning; in production use a managed database.
+
+# Runs once, the first time the data volume is empty. Creates the ordinary
+# (non-superuser) role the app connects as. Same job as db/init-app-role.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  10-init-app-role.sh: |
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<EOSQL
+    CREATE ROLE casedesk LOGIN PASSWORD '${APP_DB_PASSWORD}' NOSUPERUSER NOBYPASSRLS;
+    CREATE DATABASE casedesk OWNER casedesk;
+    EOSQL
+---
+# A stable network name ("postgres") in front of the database pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+# StatefulSet, not Deployment: the pod keeps the same name and the same disk across restarts.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: case-desk-infra
+                  key: POSTGRES_PASSWORD
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: case-desk-infra
+                  key: APP_DB_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "casedesk", "-d", "casedesk"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+  # One disk per pod, created automatically and kept when the pod is replaced.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

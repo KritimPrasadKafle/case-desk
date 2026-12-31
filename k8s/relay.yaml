@@ -1,0 +1,32 @@
+# Publishes pending outbox rows to RabbitMQ. One copy is enough; more are safe
+# (rows are locked with SKIP LOCKED) but add nothing at this scale.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: relay
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: relay
+  template:
+    metadata:
+      labels:
+        app: relay
+    spec:
+      containers:
+        - name: relay
+          image: case-desk-backend:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.workers.outbox_relay"]
+          envFrom:
+            - configMapRef:
+                name: case-desk-config
+            - secretRef:
+                name: case-desk-app
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
