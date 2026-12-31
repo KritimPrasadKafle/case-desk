@@ -11,6 +11,7 @@ class StudentCreate(AppModel):
     email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=40)
     consent_given: bool = False
+    notes: str | None = Field(default=None, max_length=5000)
 
 
 class StudentOut(AppModel):
@@ -19,4 +20,5 @@ class StudentOut(AppModel):
     email: EmailStr | None
     phone: str | None
     consent_given: bool
+    notes: str | None
     created_at: datetime

@@ -1,7 +1,6 @@
 """The path from an upload to the background worker: outbox row, relay,
 and an idempotent handler."""
 
-
 import os
 import subprocess
 import sys

@@ -99,6 +99,7 @@ async def test_application_errors_use_one_response_shape(client, org_a):
     assert r.status_code == 404
     assert r.json() == {"detail": "Case not found"}
 
+
 async def test_metrics_endpoint_reports_request_counts(client, org_a):
     await client.get("/auth/me", headers=org_a.headers)
     r = await client.get(f"{ROOT_URL}/metrics")

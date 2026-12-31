@@ -6,13 +6,10 @@ Run with:  python -m app.workers.outbox_relay
 import asyncio
 import logging
 
+import app.models  # noqa: F401  (registers every table; a worker starts without the API)
 from app.core.logging import configure_logging
 from app.core.queue import get_publisher
 from app.modules.outbox.service import relay_once
-
-
-
-import app.models  # noqa: F401  (registers every table; a worker starts without the API)
 
 logger = logging.getLogger("casedesk.outbox")
 
