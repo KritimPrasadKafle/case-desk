@@ -1,0 +1,90 @@
+# Local development stack. Copy .env.example to .env first.
+#
+#   docker compose up --build
+#
+# API:              http://localhost:8000/docs
+# RabbitMQ console: http://localhost:15672
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init-app-role.sh:/docker-entrypoint-initdb.d/10-init-app-role.sh:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U casedesk -d casedesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment: &app-env
+      ENV: development
+      DATABASE_URL: postgresql+asyncpg://casedesk:${APP_DB_PASSWORD}@db:5432/casedesk
+      JWT_SECRET: ${JWT_SECRET}
+      STORAGE_BACKEND: local
+      STORAGE_DIR: /srv/var/storage
+      QUEUE_BACKEND: rabbitmq
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./backend
+    environment: *app-env
+    volumes:
+      - storage:/srv/var/storage
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  # Publishes pending outbox rows to RabbitMQ.
+  relay:
+    build: ./backend
+    command: ["python", "-m", "app.workers.outbox_relay"]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  # Consumes document jobs. Scale with: docker compose up --scale worker=3
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.workers.document_worker"]
+    environment: *app-env
+    volumes:
+      - storage:/srv/var/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  storage:
